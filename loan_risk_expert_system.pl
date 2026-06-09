@@ -1,0 +1,363 @@
+% LOAN APPROVAL EXPERT SYSTEM
+
+% CUSTOMER FACTS
+
+
+customer_age(john,35).
+customer_age(mary,28).
+customer_age(david,45).
+customer_age(sarah,22).
+customer_age(mike,19).
+
+customer_income(john,5000).
+customer_income(mary,3200).
+customer_income(david,8000).
+customer_income(sarah,2500).
+customer_income(mike,1500).
+
+customer_credit_score(john,720).
+customer_credit_score(mary,680).
+customer_credit_score(david,790).
+customer_credit_score(sarah,610).
+customer_credit_score(mike,550).
+
+customer_employment(john,employed).
+customer_employment(mary,self_employed).
+customer_employment(david,employed).
+customer_employment(sarah,employed).
+customer_employment(mike,unemployed).
+
+customer_existing_debt(john,800).
+customer_existing_debt(mary,1200).
+customer_existing_debt(david,1500).
+customer_existing_debt(sarah,600).
+customer_existing_debt(mike,500).
+
+loan_amount_requested(john,20000).
+loan_amount_requested(mary,15000).
+loan_amount_requested(david,30000).
+loan_amount_requested(sarah,10000).
+loan_amount_requested(mike,8000).
+
+loan_purpose(john,home).
+loan_purpose(mary,business).
+loan_purpose(david,education).
+loan_purpose(sarah,vehicle).
+loan_purpose(mike,personal).
+
+
+% DTI CALCULATION
+% Debt To Income Ratio
+
+
+calculate_dti(Customer,DTI) :-
+
+    customer_existing_debt(Customer,Debt),
+
+    customer_income(Customer,Income),
+
+    DTI is (Debt / Income) * 100.
+
+
+% MONTHLY REPAYMENT
+% Assume loan period = 36 months
+
+
+monthly_repayment(Customer,Repayment) :-
+
+    loan_amount_requested(Customer,Loan),
+
+    Repayment is Loan / 36.
+
+
+% CREDIT RISK CLASSIFICATION
+
+
+credit_risk(Customer,low_risk) :-
+
+    customer_credit_score(Customer,Score),
+
+    Score >= 750.
+
+credit_risk(Customer,medium_risk) :-
+
+    customer_credit_score(Customer,Score),
+
+    Score >= 650,
+    Score < 750.
+
+credit_risk(Customer,high_risk) :-
+
+    customer_credit_score(Customer,Score),
+
+    Score >= 600,
+    Score < 650.
+
+credit_risk(Customer,very_high_risk) :-
+
+    customer_credit_score(Customer,Score),
+
+    Score < 600.
+
+
+% LOAN PURPOSE RISK
+
+
+purpose_risk(Customer,low_risk) :-
+    loan_purpose(Customer,home).
+
+purpose_risk(Customer,low_risk) :-
+    loan_purpose(Customer,education).
+
+purpose_risk(Customer,medium_risk) :-
+    loan_purpose(Customer,business).
+
+purpose_risk(Customer,medium_risk) :-
+    loan_purpose(Customer,vehicle).
+
+purpose_risk(Customer,high_risk) :-
+    loan_purpose(Customer,personal).
+
+
+% STRONG APPROVAL
+
+
+loan_decision(Customer,approved,
+'Strong Approval - Excellent financial profile') :-
+
+    customer_age(Customer,Age),
+    Age >= 21,
+
+    customer_income(Customer,Income),
+    Income >= 2000,
+
+    customer_employment(Customer,Status),
+    Status \= unemployed,
+
+    customer_credit_score(Customer,Score),
+    Score >= 600,
+
+    calculate_dti(Customer,DTI),
+    DTI < 40,
+
+    monthly_repayment(Customer,Repayment),
+
+    customer_existing_debt(Customer,Debt),
+
+    Total is Debt + Repayment,
+
+    Total < Income * 0.5,
+
+    credit_risk(Customer,low_risk),
+
+    purpose_risk(Customer,low_risk).
+
+
+% CONDITIONAL APPROVAL
+
+
+loan_decision(Customer,conditional_approval,
+'Conditional Approval - Moderate risk profile') :-
+
+    customer_age(Customer,Age),
+    Age >= 21,
+
+    customer_income(Customer,Income),
+    Income >= 2000,
+
+    customer_employment(Customer,Status),
+    Status \= unemployed,
+
+    customer_credit_score(Customer,Score),
+    Score >= 600,
+
+    calculate_dti(Customer,DTI),
+    DTI < 40,
+
+    monthly_repayment(Customer,Repayment),
+
+    customer_existing_debt(Customer,Debt),
+
+    Total is Debt + Repayment,
+
+    Total < Income * 0.5,
+
+    credit_risk(Customer,medium_risk).
+
+
+% CAUTIOUS APPROVAL
+
+
+loan_decision(Customer,cautious_approval,
+'Cautious Approval - Additional monitoring required') :-
+
+    customer_age(Customer,Age),
+    Age >= 21,
+
+    customer_income(Customer,Income),
+    Income >= 2000,
+
+    customer_credit_score(Customer,Score),
+    Score >= 600,
+
+    customer_employment(Customer,Status),
+    Status \= unemployed,
+
+    purpose_risk(Customer,low_risk),
+
+    monthly_repayment(Customer,Repayment),
+
+    customer_existing_debt(Customer,Debt),
+
+    Total is Debt + Repayment,
+
+    Total < Income * 0.5.
+
+
+% REJECTION RULE 1
+% Failed minimum requirements
+
+
+loan_decision(Customer,rejected,
+'Failed minimum eligibility requirements') :-
+
+    (
+        customer_age(Customer,Age),
+        Age < 21
+    ;
+
+        customer_income(Customer,Income),
+        Income < 2000
+    ;
+
+        customer_employment(Customer,unemployed)
+    ;
+
+        customer_credit_score(Customer,Score),
+        Score < 600
+    ).
+
+
+% REJECTION RULE 2
+% Loan not affordable
+
+
+loan_decision(Customer,rejected,
+'Loan is not affordable') :-
+
+    customer_income(Customer,Income),
+
+    monthly_repayment(Customer,Repayment),
+
+    customer_existing_debt(Customer,Debt),
+
+    Total is Debt + Repayment,
+
+    Total >= Income * 0.5.
+
+
+% REJECTION RULE 3
+% High Risk Customer
+
+
+loan_decision(Customer,rejected,
+'Risk profile does not qualify for approval') :-
+
+    credit_risk(Customer,high_risk).
+
+
+% REJECTION RULE 4
+% Very High Risk Customer
+
+
+loan_decision(Customer,rejected,
+'Very high credit risk') :-
+
+    credit_risk(Customer,very_high_risk).
+
+
+% SHOW DECISION FOR ONE CUSTOMER
+
+
+show_decision(Customer) :-
+
+    loan_decision(Customer,Decision,Reason),
+
+    !,
+
+    write('Customer : '),
+    write(Customer), nl,
+
+    write('Decision : '),
+    write(Decision), nl,
+
+    write('Reason : '),
+    write(Reason), nl.
+
+
+% ANALYZE ONE CUSTOMER
+
+
+analyze_customer(Customer) :-
+
+    customer_income(Customer,Income),
+
+    calculate_dti(Customer,DTI),
+
+    credit_risk(Customer,Risk),
+
+    loan_decision(Customer,Decision,Reason),
+
+    !,
+
+    write('Customer : '),
+    write(Customer), nl,
+
+    write('Income : '),
+    write(Income), nl,
+
+    write('DTI (%) : '),
+    write(DTI), nl,
+
+    write('Credit Risk : '),
+    write(Risk), nl,
+
+    write('Decision : '),
+    write(Decision), nl,
+
+    write('Reason : '),
+    write(Reason), nl,
+
+    nl.
+
+
+% ANALYZE ALL CUSTOMERS
+
+
+analyze_all :-
+
+    analyze_customer(john),
+
+    analyze_customer(mary),
+
+    analyze_customer(david),
+
+    analyze_customer(sarah),
+
+    analyze_customer(mike).
+
+
+% SAMPLE QUERIES
+
+
+% ?- calculate_dti(john,DTI).
+%
+% ?- credit_risk(mary,Risk).
+%
+% ?- loan_decision(john,Decision,Reason).
+%
+% ?- show_decision(john).
+%
+% ?- analyze_customer(john).
+%
+% ?- analyze_all.
