@@ -1,5 +1,13 @@
 % LOAN APPROVAL EXPERT SYSTEM
 
+:- discontiguous customer_age/2.
+:- discontiguous customer_income/2.
+:- discontiguous customer_credit_score/2.
+:- discontiguous customer_employment/2.
+:- discontiguous customer_existing_debt/2.
+:- discontiguous loan_amount_requested/2.
+:- discontiguous loan_purpose/2.
+
 % CUSTOMER FACTS
 
 
@@ -361,3 +369,11 @@ analyze_all :-
 % ?- analyze_customer(john).
 %
 % ?- analyze_all.
+% CUSTOMER: kalindu
+customer_age(kalindu,23).
+customer_income(kalindu,100000).
+customer_credit_score(kalindu,350).
+customer_employment(kalindu,employed).
+customer_existing_debt(kalindu,300).
+loan_amount_requested(kalindu,400).
+loan_purpose(kalindu,home).
