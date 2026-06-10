@@ -20,6 +20,7 @@ Run:
 
 import tkinter as tk
 from tkinter import font as tkfont
+from tkinter import ttk
 import subprocess
 import os
 import sys
@@ -35,7 +36,24 @@ PROLOG_FILE = os.path.join(
     "loan_risk_expert_system.pl"
 )
 
-CUSTOMERS = ["john", "mary", "david", "sarah", "mike"]
+def load_customers():
+    customers = []
+    try:
+        with open(PROLOG_FILE, "r") as f:
+            for line in f:
+                m = re.match(r"^customer_age\(([^,]+),", line)
+                if m:
+                    customers.append(m.group(1).strip())
+    except Exception:
+        pass
+    # Remove duplicates but keep order
+    unique_customers = []
+    for c in customers:
+        if c not in unique_customers:
+            unique_customers.append(c)
+    return unique_customers if unique_customers else ["john", "mary", "david", "sarah", "mike"]
+
+CUSTOMERS = load_customers()
 
 # Colour palette (Light Theme)
 C = {
@@ -160,9 +178,41 @@ class App(tk.Tk):
 
         # One button per customer
         self._btns = {}
+        self._customer_list_frame = tk.Frame(sb, bg=C["sidebar"])
+        self._customer_list_frame.pack(fill="x")
+        self._render_sidebar_customers()
+
+        tk.Frame(sb, bg=C["border"], height=1).pack(fill="x", padx=16, pady=(10, 10))
+
+        btn = tk.Button(
+            sb,
+            text="  ➕ New Customer",
+            bg=C["sidebar"], fg=C["accent2"],
+            activebackground=C["card"],
+            activeforeground=C["text"],
+            relief="flat", anchor="w",
+            font=("Georgia", 11, "bold"),
+            padx=16, pady=9,
+            cursor="hand2",
+            command=self._show_new_customer_form
+        )
+        btn.pack(fill="x")
+        self._new_cust_btn = btn
+
+        # Bottom: Prolog tag
+        tk.Label(
+            sb, text="⚙  SWI-Prolog bridge",
+            bg=C["sidebar"], fg=C["muted"],
+            font=("Courier", 8), padx=20
+        ).pack(side="bottom", anchor="w", pady=16)
+
+    def _render_sidebar_customers(self):
+        for widget in self._customer_list_frame.winfo_children():
+            widget.destroy()
+        self._btns = {}
         for name in CUSTOMERS:
             btn = tk.Button(
-                sb,
+                self._customer_list_frame,
                 text=f"  {name.capitalize()}",
                 bg=C["sidebar"], fg=C["label"],
                 activebackground=C["card"],
@@ -175,13 +225,6 @@ class App(tk.Tk):
             )
             btn.pack(fill="x")
             self._btns[name] = btn
-
-        # Bottom: Prolog tag
-        tk.Label(
-            sb, text="⚙  SWI-Prolog bridge",
-            bg=C["sidebar"], fg=C["muted"],
-            font=("Courier", 8), padx=20
-        ).pack(side="bottom", anchor="w", pady=16)
 
     def _build_main(self):
         main = tk.Frame(self, bg=C["bg"])
@@ -253,6 +296,9 @@ class App(tk.Tk):
             else:
                 btn.config(bg=C["sidebar"], fg=C["label"])
 
+        if hasattr(self, '_new_cust_btn'):
+            self._new_cust_btn.config(bg=C["sidebar"], fg=C["accent2"])
+
         self._title_lbl.config(text=name.capitalize())
         self._badge.config(text="", bg=C["panel"])
         self._status.set(f"Querying Prolog:  analyze_customer({name})  …")
@@ -268,6 +314,122 @@ class App(tk.Tk):
             self._badge.config(text=" REJECTED ", bg=C["red"], fg="#2A0808")
 
         self._status.set(f"Done — Prolog returned {len(data)-1} fields for {name}.")
+
+    def _show_new_customer_form(self):
+        # Highlight New Customer button
+        for btn in self._btns.values():
+            btn.config(bg=C["sidebar"], fg=C["label"])
+        if hasattr(self, '_new_cust_btn'):
+            self._new_cust_btn.config(bg=C["card"], fg=C["accent2"])
+
+        self._title_lbl.config(text="Add New Customer")
+        self._badge.config(text="", bg=C["panel"])
+        self._status.set("Enter customer details to add them to the expert system.")
+        self.update_idletasks()
+
+        # Clear previous content
+        for w in self._content.winfo_children():
+            w.destroy()
+
+        p = 20
+        pad = {"padx": p, "pady": (0, 10)}
+
+        self._section(self._content, "CUSTOMER DETAILS", pad)
+        
+        form_frame = tk.Frame(self._content, bg=C["bg"])
+        form_frame.pack(fill="x", padx=p, pady=(0, 16))
+        
+        fields = [
+            ("Name (lowercase, no spaces):", "name", tk.Entry),
+            ("Age:", "age", tk.Entry),
+            ("Monthly Income ($):", "income", tk.Entry),
+            ("Credit Score (300-850):", "score", tk.Entry),
+            ("Employment Status:", "emp", ("employed", "self_employed", "unemployed")),
+            ("Existing Debt ($):", "debt", tk.Entry),
+            ("Loan Amount Requested ($):", "loan", tk.Entry),
+            ("Loan Purpose:", "purpose", ("home", "business", "education", "vehicle", "personal"))
+        ]
+
+        self._form_vars = {}
+
+        for r, field in enumerate(fields):
+            label_text, key, widget_type = field
+            
+            tk.Label(form_frame, text=label_text, width=28, anchor="w",
+                     bg=C["bg"], fg=C["label"], font=("Courier", 10)).grid(row=r, column=0, pady=6, sticky="w")
+            
+            var = tk.StringVar()
+            self._form_vars[key] = var
+            
+            if widget_type == tk.Entry:
+                w = tk.Entry(form_frame, textvariable=var, font=("Georgia", 11), bg=C["card"], fg=C["text"], relief="solid", bd=1)
+                w.grid(row=r, column=1, pady=6, sticky="ew")
+            else:
+                # OptionMenu for tuples
+                options = widget_type
+                var.set(options[0])
+                w = ttk.Combobox(form_frame, textvariable=var, values=options, state="readonly", font=("Georgia", 11))
+                w.grid(row=r, column=1, pady=6, sticky="ew")
+        
+        form_frame.columnconfigure(1, weight=1)
+        
+        # Error Label
+        self._form_error_var = tk.StringVar()
+        tk.Label(self._content, textvariable=self._form_error_var, fg=C["red"], bg=C["bg"], font=("Courier", 10)).pack(anchor="w", padx=p)
+
+        # Submit button
+        submit_btn = tk.Button(self._content, text="Save & Analyze", bg=C["accent2"], fg="white",
+                               activebackground="#0056b3", activeforeground="white",
+                               font=("Georgia", 11, "bold"), relief="flat", cursor="hand2",
+                               padx=20, pady=10, command=self._save_new_customer)
+        submit_btn.pack(anchor="w", padx=p, pady=16)
+
+    def _save_new_customer(self):
+        name = self._form_vars["name"].get().strip().lower()
+        if not name or not name.isalpha():
+            self._form_error_var.set("Error: Name must be alphabetic and no spaces.")
+            return
+        
+        if name in CUSTOMERS:
+            self._form_error_var.set(f"Error: Customer '{name}' already exists.")
+            return
+
+        try:
+            age = int(self._form_vars["age"].get())
+            income = int(self._form_vars["income"].get())
+            score = int(self._form_vars["score"].get())
+            debt = int(self._form_vars["debt"].get())
+            loan = int(self._form_vars["loan"].get())
+        except ValueError:
+            self._form_error_var.set("Error: Age, Income, Score, Debt, and Loan must be integers.")
+            return
+
+        emp = self._form_vars["emp"].get()
+        purpose = self._form_vars["purpose"].get()
+
+        # Append to prolog file
+        facts = f"\n% CUSTOMER: {name}\n"
+        facts += f"customer_age({name},{age}).\n"
+        facts += f"customer_income({name},{income}).\n"
+        facts += f"customer_credit_score({name},{score}).\n"
+        facts += f"customer_employment({name},{emp}).\n"
+        facts += f"customer_existing_debt({name},{debt}).\n"
+        facts += f"loan_amount_requested({name},{loan}).\n"
+        facts += f"loan_purpose({name},{purpose}).\n"
+
+        try:
+            with open(PROLOG_FILE, "a") as f:
+                f.write(facts)
+        except Exception as e:
+            self._form_error_var.set(f"Error saving to file: {e}")
+            return
+        
+        # Update global list
+        CUSTOMERS.append(name)
+        
+        # Update UI
+        self._render_sidebar_customers()
+        self._select(name)
 
     # ── Render result cards ──────────────────
 
