@@ -23,6 +23,15 @@ customer_income(david,8000).
 customer_income(sarah,2500).
 customer_income(mike,1500).
 
+% Banks usually calculate credit scores using factors such as:-
+
+% Past loan repayments
+% Credit card payment history
+% Outstanding debts
+% Number of loans taken
+% Length of credit history
+% Loan defaults or missed payments
+
 customer_credit_score(john,720).
 customer_credit_score(mary,680).
 customer_credit_score(david,790).
@@ -54,6 +63,12 @@ loan_purpose(sarah,vehicle).
 loan_purpose(mike,personal).
 
 
+% EXISTING USER LISTS (ARRAYS)
+
+approved_list([david, nimal]).
+rejected_list([mike, kalindu]).
+
+
 % DTI CALCULATION
 % Debt To Income Ratio
 
@@ -61,9 +76,7 @@ loan_purpose(mike,personal).
 calculate_dti(Customer,DTI) :-
 
     customer_existing_debt(Customer,Debt),
-
     customer_income(Customer,Income),
-
     DTI is (Debt / Income) * 100.
 
 
@@ -72,44 +85,33 @@ calculate_dti(Customer,DTI) :-
 
 
 monthly_repayment(Customer,Repayment) :-
-
     loan_amount_requested(Customer,Loan),
-
     Repayment is Loan / 36.
 
 
 % CREDIT RISK CLASSIFICATION
 
-
 credit_risk(Customer,low_risk) :-
-
     customer_credit_score(Customer,Score),
-
     Score >= 750.
 
 credit_risk(Customer,medium_risk) :-
 
     customer_credit_score(Customer,Score),
-
     Score >= 650,
     Score < 750.
 
 credit_risk(Customer,high_risk) :-
-
     customer_credit_score(Customer,Score),
-
     Score >= 600,
     Score < 650.
 
 credit_risk(Customer,very_high_risk) :-
-
     customer_credit_score(Customer,Score),
-
     Score < 600.
 
 
 % LOAN PURPOSE RISK
-
 
 purpose_risk(Customer,low_risk) :-
     loan_purpose(Customer,home).
@@ -127,8 +129,20 @@ purpose_risk(Customer,high_risk) :-
     loan_purpose(Customer,personal).
 
 
-% STRONG APPROVAL
+% PRE-APPROVED / PRE-REJECTED RULES (LIST MEMBERSHIP)
 
+loan_decision(Customer, approved,
+'Automatic Approval - Customer in the approved list') :-
+    approved_list(Approved),
+    member(Customer, Approved).
+
+loan_decision(Customer, rejected,
+'Automatic Rejection - Customer in the rejected list') :-
+    rejected_list(Rejected),
+    member(Customer, Rejected).
+
+
+% STRONG APPROVAL
 
 loan_decision(Customer,approved,
 'Strong Approval - Excellent financial profile') :-
@@ -195,7 +209,6 @@ loan_decision(Customer,conditional_approval,
 
 % CAUTIOUS APPROVAL
 
-
 loan_decision(Customer,cautious_approval,
 'Cautious Approval - Additional monitoring required') :-
 
@@ -225,7 +238,6 @@ loan_decision(Customer,cautious_approval,
 % REJECTION RULE 1
 % Failed minimum requirements
 
-
 loan_decision(Customer,rejected,
 'Failed minimum eligibility requirements') :-
 
@@ -245,10 +257,15 @@ loan_decision(Customer,rejected,
         Score < 600
     ).
 
+% Triggers when any of these conditions are true:
+
+% Age < 21
+% Income < 2000
+% Employment status = unemployed
+% Credit score < 600
 
 % REJECTION RULE 2
 % Loan not affordable
-
 
 loan_decision(Customer,rejected,
 'Loan is not affordable') :-
@@ -263,20 +280,24 @@ loan_decision(Customer,rejected,
 
     Total >= Income * 0.5.
 
+% Triggers when:
+
+% Total >= Income * 0.5
 
 % REJECTION RULE 3
 % High Risk Customer
-
 
 loan_decision(Customer,rejected,
 'Risk profile does not qualify for approval') :-
 
     credit_risk(Customer,high_risk).
 
+% Triggers When
+% High risk for credit score 
+
 
 % REJECTION RULE 4
 % Very High Risk Customer
-
 
 loan_decision(Customer,rejected,
 'Very high credit risk') :-
@@ -285,7 +306,6 @@ loan_decision(Customer,rejected,
 
 
 % SHOW DECISION FOR ONE CUSTOMER
-
 
 show_decision(Customer) :-
 
@@ -304,7 +324,6 @@ show_decision(Customer) :-
 
 
 % ANALYZE ONE CUSTOMER
-
 
 analyze_customer(Customer) :-
 
@@ -341,7 +360,6 @@ analyze_customer(Customer) :-
 
 % ANALYZE ALL CUSTOMERS
 
-
 analyze_all :-
 
     analyze_customer(john),
@@ -352,11 +370,67 @@ analyze_all :-
 
     analyze_customer(sarah),
 
-    analyze_customer(mike).
+    analyze_customer(mike),
+
+    analyze_customer(kalindu),
+
+    analyze_customer(nimal).
+
+
+% INTERACTIVE MENU INTERFACE
+
+start :-
+    write('--------------------------------------------------'), nl,
+    write('      LOAN APPROVAL EXPERT SYSTEM                 '), nl,
+    write('--------------------------------------------------'), nl,
+    write('1. Analyze a specific customer'), nl,
+    write('2. Analyze all customers'), nl,
+    write('3. Check if customer is in approved/rejected list'), nl,
+    write('4. Exit'), nl,
+    write('Enter your choice (1-4, followed by a dot): '),
+    read(Choice),
+    handle_choice(Choice).
+
+handle_choice(1) :-
+    write('Enter customer name (followed by a dot): '),
+    read(Customer),
+    ( analyze_customer(Customer) ; write('Customer not found or analysis failed.'), nl ),
+    nl, start.
+
+handle_choice(2) :-
+    analyze_all,
+    nl, start.
+
+handle_choice(3) :-
+    write('Enter customer name (followed by a dot): '),
+    read(Customer),
+    check_list_status(Customer),
+    nl, start.
+
+handle_choice(4) :-
+    write('Exiting...'), nl.
+
+handle_choice(_) :-
+    write('Invalid choice, please try again.'), nl,
+    nl, start.
+
+check_list_status(Customer) :-
+    approved_list(Approved),
+    member(Customer, Approved),
+    !,
+    write('Customer '), write(Customer), write(' is in the APPROVED list.'), nl.
+
+check_list_status(Customer) :-
+    rejected_list(Rejected),
+    member(Customer, Rejected),
+    !,
+    write('Customer '), write(Customer), write(' is in the REJECTED list.'), nl.
+
+check_list_status(Customer) :-
+    write('Customer '), write(Customer), write(' is NOT in any predefined list.'), nl.
 
 
 % SAMPLE QUERIES
-
 
 % ?- calculate_dti(john,DTI).
 %
@@ -369,6 +443,7 @@ analyze_all :-
 % ?- analyze_customer(john).
 %
 % ?- analyze_all.
+
 % CUSTOMER: kalindu
 customer_age(kalindu,23).
 customer_income(kalindu,100000).
@@ -377,3 +452,12 @@ customer_employment(kalindu,employed).
 customer_existing_debt(kalindu,300).
 loan_amount_requested(kalindu,400).
 loan_purpose(kalindu,home).
+
+% CUSTOMER: nimal
+customer_age(nimal,35).
+customer_income(nimal,6000).
+customer_credit_score(nimal,765).
+customer_employment(nimal,employed).
+customer_existing_debt(nimal,300).
+loan_amount_requested(nimal,10000).
+loan_purpose(nimal,home).

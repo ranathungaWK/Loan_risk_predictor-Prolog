@@ -124,6 +124,31 @@ def analyze(customer: str) -> dict:
     d["_raw"] = raw
     return d
 
+def run_prolog_lists() -> str:
+    swipl_exe = "swipl"
+    if os.name == 'nt' and os.path.exists(r"C:\Program Files\swipl\bin\swipl.exe"):
+        swipl_exe = r"C:\Program Files\swipl\bin\swipl.exe"
+        
+    try:
+        result = subprocess.run(
+            [swipl_exe, "-q",
+             "-l", PROLOG_FILE,
+             "-g", "approved_list(A), write('Approved List : '), write(A), nl, rejected_list(R), write('Rejected List : '), write(R), nl",
+             "-t", "halt"],
+            capture_output=True,
+            text=True,
+            timeout=10
+        )
+        return result.stdout
+    except Exception as e:
+        return str(e)
+
+def analyze_lists() -> dict:
+    raw = run_prolog_lists()
+    d = parse_output(raw)
+    d["_raw"] = raw
+    return d
+
 
 # ─────────────────────────────────────────────
 #  MAIN APP
@@ -198,6 +223,21 @@ class App(tk.Tk):
         )
         btn.pack(fill="x")
         self._new_cust_btn = btn
+
+        btn_lists = tk.Button(
+            sb,
+            text="  📋 View Arrays/Lists",
+            bg=C["sidebar"], fg=C["accent"],
+            activebackground=C["card"],
+            activeforeground=C["text"],
+            relief="flat", anchor="w",
+            font=("Georgia", 11, "bold"),
+            padx=16, pady=9,
+            cursor="hand2",
+            command=self._show_arrays_view
+        )
+        btn_lists.pack(fill="x")
+        self._lists_btn = btn_lists
 
         # Bottom: Prolog tag
         tk.Label(
@@ -288,6 +328,62 @@ class App(tk.Tk):
 
     # ── Interaction ──────────────────────────
 
+    def _show_arrays_view(self):
+        # Highlight Lists button
+        for btn in self._btns.values():
+            btn.config(bg=C["sidebar"], fg=C["label"])
+        if hasattr(self, '_new_cust_btn'):
+            self._new_cust_btn.config(bg=C["sidebar"], fg=C["accent2"])
+        if hasattr(self, '_lists_btn'):
+            self._lists_btn.config(bg=C["card"], fg=C["accent"])
+
+        self._title_lbl.config(text="System Arrays & Lists")
+        self._badge.config(text="", bg=C["panel"])
+        self._status.set("Querying Prolog for predefined arrays...")
+        self.update_idletasks()
+
+        # Clear previous content
+        for w in self._content.winfo_children():
+            w.destroy()
+
+        data = analyze_lists()
+
+        p = 20
+        pad = {"padx": p, "pady": (0, 14)}
+
+        self._section(self._content, "PREDEFINED USER LISTS", pad)
+
+        grid = tk.Frame(self._content, bg=C["bg"])
+        grid.pack(fill="x", padx=p, pady=(0, 16))
+
+        for key in ["Approved List", "Rejected List"]:
+            val = data.get(key, "[]")
+            row = tk.Frame(grid, bg=C["card"])
+            row.pack(fill="x", pady=2)
+
+            tk.Label(row, text=key, width=26, anchor="w",
+                     bg=C["card"], fg=C["label"],
+                     font=("Courier", 10, "bold"), padx=10, pady=7
+                     ).pack(side="left")
+
+            tk.Frame(row, bg=C["border"], width=1).pack(side="left", fill="y")
+
+            tk.Label(row, text=val, anchor="w",
+                     bg=C["card"], fg=C["text"],
+                     font=("Courier", 11), padx=10
+                     ).pack(side="left", fill="x", expand=True)
+
+        raw = data.get("_raw", "")
+        if raw:
+            self._section(self._content, "RAW PROLOG OUTPUT", pad)
+            raw_text = tk.Text(self._content, bg=C["card"], fg=C["text"], font=("Courier", 9),
+                               height=8, wrap="word", bd=1, relief="solid", highlightthickness=0)
+            raw_text.pack(fill="x", padx=p, pady=(0, 20))
+            raw_text.insert("1.0", raw)
+            raw_text.config(state="disabled")
+
+        self._status.set("Done — loaded predefined arrays.")
+
     def _select(self, name: str):
         # Highlight the active sidebar button
         for n, btn in self._btns.items():
@@ -298,6 +394,8 @@ class App(tk.Tk):
 
         if hasattr(self, '_new_cust_btn'):
             self._new_cust_btn.config(bg=C["sidebar"], fg=C["accent2"])
+        if hasattr(self, '_lists_btn'):
+            self._lists_btn.config(bg=C["sidebar"], fg=C["accent"])
 
         self._title_lbl.config(text=name.capitalize())
         self._badge.config(text="", bg=C["panel"])
@@ -321,6 +419,8 @@ class App(tk.Tk):
             btn.config(bg=C["sidebar"], fg=C["label"])
         if hasattr(self, '_new_cust_btn'):
             self._new_cust_btn.config(bg=C["card"], fg=C["accent2"])
+        if hasattr(self, '_lists_btn'):
+            self._lists_btn.config(bg=C["sidebar"], fg=C["accent"])
 
         self._title_lbl.config(text="Add New Customer")
         self._badge.config(text="", bg=C["panel"])
